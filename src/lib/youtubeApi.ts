@@ -1,0 +1,128 @@
+import type { Video } from './types'
+
+const BASE = 'https://www.googleapis.com/youtube/v3'
+
+export type ApiErrorKind = 'no-key' | 'bad-key' | 'blocked' | 'quota' | 'offline' | 'other'
+
+const MESSAGES: Record<ApiErrorKind, string> = {
+  'no-key': 'Ajoute ta clé YouTube dans les réglages pour lancer une recherche.',
+  'bad-key': 'Google refuse ta clé. Vérifie que tu l’as copiée en entier.',
+  blocked:
+    'Ta clé existe, mais Google bloque la demande. Vérifie que « YouTube Data API v3 » est activée et que le site autorisé est bien celui de Nacre.',
+  quota: 'Le quota YouTube du jour est atteint. Il repart à zéro à minuit, heure de Californie, soit vers 9 h en France.',
+  offline: 'YouTube ne répond pas. Vérifie ta connexion, puis réessaie.',
+  other: 'YouTube a renvoyé une erreur. Réessaie dans un instant.',
+}
+
+export class ApiError extends Error {
+  readonly kind: ApiErrorKind
+  constructor(kind: ApiErrorKind) {
+    super(MESSAGES[kind])
+    this.kind = kind
+  }
+}
+
+interface ErrorBody {
+  error?: { errors?: { reason?: string }[]; details?: { reason?: string }[] }
+}
+
+export function classifyError(status: number, body: unknown): ApiErrorKind {
+  const error = (body as ErrorBody | null)?.error
+  const reasons = [...(error?.errors ?? []), ...(error?.details ?? [])].map((item) => item.reason ?? '')
+  if (reasons.some((reason) => /API_KEY_INVALID|keyInvalid/i.test(reason))) return 'bad-key'
+  if (status === 429 || reasons.some((reason) => /quota|rate_?limit/i.test(reason))) return 'quota'
+  if (status === 403) return 'blocked'
+  return 'other'
+}
+
+async function call(resource: string, params: Record<string, string>, key: string): Promise<unknown> {
+  if (!key) throw new ApiError('no-key')
+  let response: Response
+  try {
+    response = await fetch(`${BASE}/${resource}?${new URLSearchParams({ ...params, key })}`)
+  } catch {
+    throw new ApiError('offline')
+  }
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) throw new ApiError(classifyError(response.status, body))
+  return body
+}
+
+/** Convertit une durée ISO 8601 (« PT1H2M3S ») en secondes. */
+export function parseDuration(iso: string): number {
+  const match = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso)
+  if (!match) return 0
+  const [weeks = 0, days = 0, hours = 0, minutes = 0, seconds = 0] = match.slice(1).map((part) => Number(part ?? 0))
+  return (((weeks * 7 + days) * 24 + hours) * 60 + minutes) * 60 + seconds
+}
+
+interface VideoResource {
+  id: string
+  snippet: {
+    title: string
+    description?: string
+    tags?: string[]
+    channelId: string
+    channelTitle: string
+    publishedAt: string
+    liveBroadcastContent?: string
+    thumbnails?: Record<string, { url: string } | undefined>
+  }
+  contentDetails: { duration?: string }
+  statistics?: { viewCount?: string }
+  status?: { embeddable?: boolean }
+}
+
+export function toVideo({ id, snippet, contentDetails, statistics, status }: VideoResource): Video {
+  const thumbnails = snippet.thumbnails ?? {}
+  const inText = /#shorts(?![\p{L}\p{N}_])/iu.test(`${snippet.title}\n${snippet.description ?? ''}`)
+  const inTags = (snippet.tags ?? []).some((tag) => /^#?shorts$/i.test(tag.trim()))
+  return {
+    id,
+    title: snippet.title,
+    channelId: snippet.channelId,
+    channel: snippet.channelTitle,
+    thumbnail: (thumbnails.standard ?? thumbnails.high ?? thumbnails.medium ?? thumbnails.default)?.url ?? '',
+    publishedAt: snippet.publishedAt,
+    seconds: parseDuration(contentDetails.duration ?? ''),
+    views: statistics?.viewCount === undefined ? undefined : Number(statistics.viewCount),
+    live: snippet.liveBroadcastContent === 'live',
+    embeddable: status?.embeddable !== false,
+    taggedShort: inText || inTags,
+  }
+}
+
+/** Détails de 50 vidéos au plus, pour 1 unité de quota. L'ordre demandé est conservé. */
+export async function getVideos(ids: string[], key: string): Promise<Video[]> {
+  if (ids.length === 0) return []
+  const body = (await call(
+    'videos',
+    { part: 'snippet,contentDetails,statistics,status', id: ids.join(','), maxResults: '50' },
+    key,
+  )) as { items?: VideoResource[] }
+  // Une première annoncée n'est pas encore lisible.
+  const playable = (body.items ?? []).filter((item) => item.snippet.liveBroadcastContent !== 'upcoming')
+  const byId = new Map(playable.map((item) => [item.id, toVideo(item)]))
+  return ids.flatMap((id) => byId.get(id) ?? [])
+}
+
+export interface SearchPage {
+  ids: string[]
+  nextToken?: string
+}
+
+/** Une page de recherche. C'est l'appel à économiser : 100 par jour. */
+export async function searchIds(query: string, pageToken: string | undefined, key: string): Promise<SearchPage> {
+  const body = (await call(
+    'search',
+    { part: 'id', type: 'video', maxResults: '50', regionCode: 'FR', q: query, ...(pageToken && { pageToken }) },
+    key,
+  )) as { items?: { id?: { videoId?: string } }[]; nextPageToken?: string }
+  const ids = (body.items ?? []).flatMap((item) => item.id?.videoId ?? [])
+  return { ids: [...new Set(ids)], nextToken: body.nextPageToken }
+}
+
+/** Vérifie la clé avec l'appel le moins cher (1 unité, hors quota de recherche). */
+export async function checkKey(key: string): Promise<void> {
+  await call('videos', { part: 'id', id: 'aqz-KE-bpKQ' }, key)
+}

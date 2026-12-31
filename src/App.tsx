@@ -1,64 +1,71 @@
-import { useState, type FormEvent } from 'react'
-import { parseVideoId } from './lib/youtubeId'
-import { VideoCard } from './VideoCard'
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { Header } from './components/Header'
+import { parseRoute, useHash } from './lib/router'
+import { HistoryPage, QueuePage } from './pages/ListPages'
+import { SearchPage } from './pages/SearchPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { WatchPage } from './pages/WatchPage'
 
-const SAMPLES = [
-  { id: 'sNhhvQGsMEc', title: 'Kurzgesagt : le paradoxe de Fermi' },
-  { id: 'HeQX2HjkcNo', title: 'Veritasium : la faille des maths' },
-  { id: 'aqz-KE-bpKQ', title: 'Blender : Big Buck Bunny en 4K' },
-]
+const scrollByHash = new Map<string, number>()
 
-const isInstalled = () =>
+/** Retrouve la position de défilement quand on revient sur une page. */
+function useScrollMemory(hash: string) {
+  useEffect(() => {
+    window.history.scrollRestoration = 'manual'
+  }, [])
+  useLayoutEffect(() => {
+    window.scrollTo(0, scrollByHash.get(hash) ?? 0)
+    const remember = () => scrollByHash.set(hash, window.scrollY)
+    window.addEventListener('scroll', remember, { passive: true })
+    return () => window.removeEventListener('scroll', remember)
+  }, [hash])
+}
+
+const subscribeOnline = (listener: () => void) => {
+  window.addEventListener('online', listener)
+  window.addEventListener('offline', listener)
+  return () => {
+    window.removeEventListener('online', listener)
+    window.removeEventListener('offline', listener)
+  }
+}
+
+const isHomeScreenApp = () =>
   window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
 export function App() {
-  const [videos, setVideos] = useState(SAMPLES)
-  const [link, setLink] = useState('')
-  const [invalid, setInvalid] = useState(false)
-  const [installed] = useState(isInstalled)
-
-  const addVideo = (event: FormEvent) => {
-    event.preventDefault()
-    const id = parseVideoId(link)
-    setInvalid(!id)
-    if (!id) return
-    setVideos([{ id, title: 'Ta vidéo' }, ...videos.filter((video) => video.id !== id)])
-    setLink('')
-  }
+  const hash = useHash()
+  const route = parseRoute(hash)
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
+  const [standalone] = useState(isHomeScreenApp)
+  useScrollMemory(hash)
 
   return (
-    <main>
-      <h1>Nacre, test sur iPad</h1>
-      <p className={installed ? 'mode ok' : 'mode'}>
-        {installed
-          ? 'Ouverte depuis l’écran d’accueil : tu peux faire le test.'
-          : 'Ouverte dans le navigateur. Touche Partager, puis « Sur l’écran d’accueil », et relance Nacre depuis son icône.'}
-      </p>
-      <ol className="steps">
-        <li>Lance chaque vidéo et note si une pub passe.</li>
-        <li>Touche le bouton plein écran du lecteur YouTube, en bas à droite de la vidéo.</li>
-        <li>Touche « Plein écran dans l’app », en paysage puis en portrait.</li>
-      </ol>
-      <form onSubmit={addVideo}>
-        <label htmlFor="link">Tester une vidéo où tu vois souvent des pubs</label>
-        <div className="row">
-          <input
-            id="link"
-            value={link}
-            onChange={(event) => setLink(event.target.value)}
-            placeholder="Colle un lien YouTube"
-            autoComplete="off"
-            aria-invalid={invalid}
-          />
-          <button type="submit">Ajouter</button>
-        </div>
-        {invalid && <p role="alert">Ce lien ne mène pas à une vidéo YouTube.</p>}
-      </form>
-      <div className="grid">
-        {videos.map((video) => (
-          <VideoCard key={video.id} {...video} />
-        ))}
-      </div>
-    </main>
+    <>
+      {!online && (
+        <p className="banner" role="status">
+          Tu es hors ligne. Ta file et ton historique restent là, mais la lecture et la recherche attendent la connexion.
+        </p>
+      )}
+      {standalone && (
+        <p className="banner">
+          Ici, uBlock ne marche pas et des pubs peuvent passer. Supprime cette icône, puis ajoute-la à nouveau depuis
+          Safari en désactivant « Ouvrir comme app web ».
+        </p>
+      )}
+      {route.page === 'watch' ? (
+        <WatchPage key={route.id} id={route.id} />
+      ) : (
+        <>
+          <Header route={route} />
+          <main className="page">
+            {route.page === 'search' && <SearchPage query={route.query} />}
+            {route.page === 'queue' && <QueuePage />}
+            {route.page === 'history' && <HistoryPage />}
+            {route.page === 'settings' && <SettingsPage />}
+          </main>
+        </>
+      )}
+    </>
   )
 }

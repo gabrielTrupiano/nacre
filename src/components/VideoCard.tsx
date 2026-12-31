@@ -1,0 +1,73 @@
+import type { ReactNode } from 'react'
+import { toggleQueued } from '../lib/appData'
+import { formatAge, formatDuration, formatViews } from '../lib/format'
+import { usePersisted } from '../lib/persisted'
+import { href } from '../lib/router'
+import { appData } from '../lib/stores'
+import type { Video } from '../lib/types'
+import { Icon } from './Icon'
+
+export function QueueButton({ video }: { video: Video }) {
+  const queued = usePersisted(appData).queue.some((item) => item.id === video.id)
+  return (
+    <button
+      type="button"
+      className="round"
+      aria-pressed={queued}
+      aria-label={queued ? `Retirer « ${video.title} » de la file` : `Ajouter « ${video.title} » à regarder`}
+      onClick={() => appData.set((data) => toggleQueued(data, video))}
+    >
+      <Icon name={queued ? 'check' : 'add'} />
+    </button>
+  )
+}
+
+/** `progress` va de 0 à 1 : part déjà regardée. */
+export function VideoCard({ video, now, progress = 0 }: { video: Video; now: number; progress?: number }) {
+  const facts = [
+    video.views === undefined ? '' : formatViews(video.views),
+    video.publishedAt ? formatAge(Date.parse(video.publishedAt), now) : '',
+  ].filter(Boolean)
+  return (
+    <article className="video">
+      <a href={href.watch(video.id)}>
+        <div className="thumb">
+          <img src={video.thumbnail} alt="" loading="lazy" decoding="async" />
+          <span className="time">{video.live ? 'En direct' : formatDuration(video.seconds)}</span>
+          {progress > 0 && <span className="progress" style={{ width: `${Math.min(1, progress) * 100}%` }} />}
+        </div>
+        <h2>{video.title}</h2>
+      </a>
+      <div className="meta">
+        <p>
+          <strong>{video.channel}</strong>
+          <br />
+          {facts.join(' · ')}
+          {!video.embeddable && <em> · Lisible seulement sur YouTube</em>}
+        </p>
+        <QueueButton video={video} />
+      </div>
+    </article>
+  )
+}
+
+export const VideoGrid = ({ children }: { children: ReactNode }) => <div className="videos">{children}</div>
+
+export const LoadingGrid = () => (
+  <div className="videos" role="status" aria-label="Chargement des vidéos">
+    {Array.from({ length: 6 }, (_, index) => (
+      <div key={index} className="video ghost" aria-hidden="true">
+        <div className="thumb" />
+        <div className="line" />
+        <div className="line short" />
+      </div>
+    ))}
+  </div>
+)
+
+export const Notice = ({ title, children }: { title: string; children?: ReactNode }) => (
+  <section className="notice">
+    <h1>{title}</h1>
+    {children}
+  </section>
+)

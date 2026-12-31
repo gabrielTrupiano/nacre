@@ -1,6 +1,9 @@
 /** Accès typé au lecteur officiel : https://developers.google.com/youtube/iframe_api_reference */
-export interface YTPlayer {
+interface YTPlayer {
   destroy(): void
+  getCurrentTime(): number
+  getDuration(): number
+  setPlaybackRate(rate: number): void
 }
 
 interface YTNamespace {
@@ -49,14 +52,30 @@ function loadApi(): Promise<YTNamespace> {
   return api
 }
 
-/** Monte un lecteur dans `container` et renvoie la fonction de nettoyage. */
-export function mountPlayer(container: HTMLElement, videoId: string, onStatus: (status: PlayerStatus) => void): () => void {
-  let cancelled = false
+export interface PlayerHandle {
+  /** Position et durée en secondes, ou null tant que le lecteur n'est pas prêt. */
+  progress(): { position: number; duration: number } | null
+  setSpeed(speed: number): void
+  destroy(): void
+}
+
+interface PlayerOptions {
+  videoId: string
+  start: number
+  speed: number
+  onStatus: (status: PlayerStatus) => void
+}
+
+/** Monte le lecteur officiel dans `container`. */
+export function mountPlayer(container: HTMLElement, { videoId, start, speed, onStatus }: PlayerOptions): PlayerHandle {
+  let destroyed = false
+  let ready = false
   let player: YTPlayer | undefined
+  let rate = speed
   onStatus('loading')
   loadApi().then(
     (YT) => {
-      if (cancelled) return
+      if (destroyed) return
       // L'API remplace cet élément par l'iframe : il ne doit pas appartenir à React.
       const slot = document.createElement('div')
       container.replaceChildren(slot)
@@ -65,26 +84,42 @@ export function mountPlayer(container: HTMLElement, videoId: string, onStatus: (
         videoId,
         width: '100%',
         height: '100%',
-        playerVars: { playsinline: 1, rel: 0, fs: 1, hl: 'fr', origin: location.origin },
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0, fs: 1, hl: 'fr', start, origin: location.origin },
         events: {
-          onReady: () => onStatus('ready'),
+          onReady: () => {
+            if (destroyed) return
+            ready = true
+            player?.setPlaybackRate(rate)
+            onStatus('ready')
+          },
           onStateChange: ({ data }) => {
+            if (destroyed) return
             if (data === 0) onStatus('ended')
             if (data === 1) onStatus('playing')
             if (data === 2) onStatus('paused')
           },
-          onError: ({ data }) => onStatus({ error: data }),
+          onError: ({ data }) => {
+            if (!destroyed) onStatus({ error: data })
+          },
         },
       })
     },
     () => {
-      if (!cancelled) onStatus({ error: 0 })
+      if (!destroyed) onStatus({ error: 0 })
     },
   )
-  return () => {
-    cancelled = true
-    player?.destroy()
-    container.replaceChildren()
+  return {
+    progress: () => (ready && player ? { position: player.getCurrentTime(), duration: player.getDuration() } : null),
+    setSpeed(next) {
+      rate = next
+      if (ready) player?.setPlaybackRate(next)
+    },
+    destroy() {
+      destroyed = true
+      ready = false
+      player?.destroy()
+      container.replaceChildren()
+    },
   }
 }
 
