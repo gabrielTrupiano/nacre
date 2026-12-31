@@ -115,7 +115,8 @@ export function toApiParams({ duration, date, language, order }: ServerFilters, 
   }
 }
 
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr')
+/** Texte sans accents ni majuscules, pour comparer. */
+export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr')
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Vrai si `text` contient l'un des mots, sans tenir compte des accents ni des majuscules. */

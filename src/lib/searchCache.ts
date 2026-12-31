@@ -10,7 +10,7 @@ export interface CachedSearch {
 }
 
 const MAX_AGE = 12 * 60 * 60 * 1000
-const MAX_ENTRIES = 25
+const MAX_ENTRIES = 40
 
 /** Identifie une recherche payante : les filtres gratuits n'en font pas partie. */
 export function searchId(query: string, { duration, date, language, order }: ServerFilters): string {

@@ -122,8 +122,8 @@ function ChannelList({ list, empty }: { list: 'allowedChannels' | 'blockedChanne
 
 const BlockedSection = () => (
   <section className="panel">
-    <h2>Chaînes bloquées</h2>
-    <p>Elles n’apparaissent plus dans tes recherches.</p>
+    <h2>Chaînes masquées</h2>
+    <p>Elles n’apparaissent plus dans tes recherches ni dans tes suggestions.</p>
     <ChannelList list="blockedChannels" empty="Aucune pour l’instant." />
   </section>
 )
@@ -186,7 +186,7 @@ function BackupSection() {
       <h2>Sauvegarde</h2>
       <p>
         Safari peut effacer ces données si tu n’ouvres pas Nacre pendant une semaine. Exporte-les de temps en temps.
-        L’import remplace ta file, ton historique, tes recherches enregistrées et tes réglages.
+        L’import remplace tout ce qui est dans Nacre, sauf ta clé.
       </p>
       <div className="row">
         <button type="button" className="chrome" onClick={save}>

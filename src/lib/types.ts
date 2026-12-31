@@ -1,3 +1,5 @@
+import type { Filters } from './filters'
+
 export interface Video {
   id: string
   title: string
@@ -41,6 +43,24 @@ export interface Settings {
   speed: number
 }
 
+export interface Theme {
+  id: string
+  name: string
+  keywords: string[]
+  language: Filters['language']
+  minSubscribers: number
+  /** 0 = pas de limite. */
+  maxSubscribers: number
+}
+
+/** « Plus comme ça » (1) ou « Moins comme ça » (-1). */
+export interface Feedback {
+  videoId: string
+  channelId: string
+  title: string
+  value: 1 | -1
+}
+
 /** Tout ce que l'export contient. La clé API est stockée ailleurs, exprès. */
 export interface AppData {
   settings: Settings
@@ -48,4 +68,8 @@ export interface AppData {
   history: HistoryEntry[]
   /** Recherches enregistrées, au format « mots?filtres » de l'adresse. */
   savedSearches: string[]
+  themes: Theme[]
+  feedback: Feedback[]
+  /** Abonnements locaux. */
+  follows: ChannelRef[]
 }

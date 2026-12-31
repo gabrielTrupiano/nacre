@@ -16,11 +16,15 @@ const MESSAGES: Record<ApiErrorKind, string> = {
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind
-  constructor(kind: ApiErrorKind) {
+  readonly status: number | undefined
+  constructor(kind: ApiErrorKind, status?: number) {
     super(MESSAGES[kind])
     this.kind = kind
+    this.status = status
   }
 }
+
+export const toApiError = (error: unknown) => (error instanceof ApiError ? error : new ApiError('other'))
 
 interface ErrorBody {
   error?: { errors?: { reason?: string }[]; details?: { reason?: string }[] }
@@ -44,7 +48,7 @@ async function call(resource: string, params: Record<string, string>, key: strin
     throw new ApiError('offline')
   }
   const body: unknown = await response.json().catch(() => null)
-  if (!response.ok) throw new ApiError(classifyError(response.status, body))
+  if (!response.ok) throw new ApiError(classifyError(response.status, body), response.status)
   return body
 }
 
@@ -143,6 +147,22 @@ export async function searchIds(params: Record<string, string>, key: string): Pr
   )) as { items?: { id?: { videoId?: string } }[]; nextPageToken?: string }
   const ids = (body.items ?? []).flatMap((item) => item.id?.videoId ?? [])
   return { ids: [...new Set(ids)], nextToken: body.nextPageToken }
+}
+
+/** Dernières vidéos mises en ligne par une chaîne, pour 1 unité de quota. */
+export async function getUploadIds(channelId: string, key: string): Promise<string[]> {
+  // La liste des mises en ligne d'une chaîne UC… porte l'identifiant UU….
+  const playlistId = channelId.replace(/^UC/, 'UU')
+  try {
+    const body = (await call('playlistItems', { part: 'contentDetails', playlistId, maxResults: '12' }, key)) as {
+      items?: { contentDetails?: { videoId?: string } }[]
+    }
+    return (body.items ?? []).flatMap((item) => item.contentDetails?.videoId ?? [])
+  } catch (error) {
+    // Chaîne supprimée ou sans vidéo : elle ne doit pas bloquer les autres.
+    if (error instanceof ApiError && error.status === 404) return []
+    throw error
+  }
 }
 
 /** Vérifie la clé avec l'appel le moins cher (1 unité, hors quota de recherche). */

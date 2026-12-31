@@ -27,11 +27,13 @@ export function VideoCard({
   video,
   now,
   progress = 0,
+  note,
   actions,
 }: {
   video: Video
   now: number
   progress?: number
+  note?: string
   actions?: ReactNode
 }) {
   const facts = [
@@ -58,9 +60,15 @@ export function VideoCard({
         </p>
         <div className="actions">
           <QueueButton video={video} />
-          {actions}
+          {!note && actions}
         </div>
       </div>
+      {note && (
+        <>
+          <p className="note">{note}</p>
+          <div className="actions">{actions}</div>
+        </>
+      )}
     </article>
   )
 }

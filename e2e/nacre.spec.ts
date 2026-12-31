@@ -61,6 +61,10 @@ async function setUp(page: Page, { key = 'cle-de-test', status = 200, error = {}
         json: { items: [{ id: 'UC-Atelier', statistics: { subscriberCount: '5000' } }, { id: 'UC-Grande', statistics: { subscriberCount: '2000000' } }] },
       })
     }
+    if (url.pathname.endsWith('/playlistItems')) {
+      if (url.searchParams.get('playlistId') !== 'UU-Atelier') return route.fulfill({ status: 404, json: {} })
+      return route.fulfill({ json: { items: VIDEOS.filter(({ snippet }) => snippet.channelTitle === 'Atelier').map(({ id }) => ({ contentDetails: { videoId: id } })) } })
+    }
     const ids = url.searchParams.get('id')?.split(',') ?? []
     return route.fulfill({ json: { items: VIDEOS.filter(({ id }) => ids.includes(id)) } })
   })
@@ -141,7 +145,7 @@ test('le quota atteint est expliqué', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('quota YouTube du jour est atteint')
 })
 
-test('filtrer, enregistrer la recherche, puis bloquer une chaîne', async ({ page }) => {
+test('filtrer, enregistrer la recherche, puis masquer une chaîne', async ({ page }) => {
   const searches = await setUp(page)
   await search(page, 'radio')
   await expect(page.getByRole('article')).toHaveCount(3)
@@ -172,18 +176,65 @@ test('filtrer, enregistrer la recherche, puis bloquer une chaîne', async ({ pag
   await expect(page.getByRole('article')).toHaveCount(2)
   expect(searches).toHaveLength(2)
 
-  await page.getByRole('button', { name: 'Bloquer la chaîne Atelier' }).first().click()
+  await page.getByRole('button', { name: 'Masquer la chaîne Atelier' }).first().click()
   await expect(page.getByRole('article')).toHaveCount(0)
   await page.getByRole('button', { name: 'Annuler' }).click()
   await expect(page.getByRole('article')).toHaveCount(2)
 })
 
+test('créer un thème, lire les raisons et ajuster les suggestions', async ({ page }) => {
+  const searches = await setUp(page)
+  await page.getByRole('link', { name: 'Découvrir' }).click()
+  await page.getByRole('link', { name: 'Créer mon premier thème' }).click()
+  await page.getByRole('button', { name: 'Atelier' }).click()
+  await page.getByLabel('Mots-clés').fill('radio ancienne, tourne-disque')
+  await page.getByRole('button', { name: 'Créer le thème' }).click()
+
+  // Seule la petite chaîne lisible reste : ni la grande, ni la courte, ni la non intégrable.
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByText(/Pourquoi : trouvée avec « radio ancienne », petite chaîne \(5\sk abonnés\)/)).toBeVisible()
+  expect(searches.map((params) => params.get('q'))).toEqual(['radio ancienne', 'tourne-disque'])
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/theme.png` })
+
+  await page.getByRole('button', { name: /^Plus comme/ }).click()
+  await expect(page.getByRole('button', { name: /^Plus comme/ })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: /^Moins comme/ }).click()
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Annuler' }).click()
+  await expect(page.getByRole('article')).toHaveCount(1)
+
+  await page.getByRole('button', { name: /Plus d’idées/ }).click()
+  await expect.poll(() => searches.length).toBe(3)
+  await page.reload()
+  await expect(page.getByRole('article')).toHaveCount(1)
+  expect(searches).toHaveLength(3)
+
+  await page.getByRole('link', { name: /Modifier/ }).click()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/theme-form.png` })
+  await page.getByRole('button', { name: 'Supprimer ce thème' }).click()
+  await expect(page.getByRole('link', { name: 'Créer mon premier thème' })).toBeVisible()
+})
+
+test('suivre une chaîne sans compte Google', async ({ page }) => {
+  await setUp(page)
+  await page.goto('/#/video/longue00001')
+  await page.getByRole('button', { name: 'Suivre la chaîne' }).click()
+  await page.goto('/#/video/grande00001')
+  await page.getByRole('button', { name: 'Suivre la chaîne' }).click()
+  await page.goto('/#/abonnements')
+  // La chaîne « Grande » renvoie une erreur 404 : l'autre doit rester visible.
+  await expect(page.getByRole('article')).toHaveCount(2)
+  await page.getByText('Chaînes suivies (2)').click()
+  await page.getByRole('button', { name: 'Ne plus suivre Grande' }).click()
+  await expect(page.getByText('Chaînes suivies (1)')).toBeVisible()
+})
+
 test('rien ne déborde en portrait ni en paysage', async ({ page }) => {
   await setUp(page)
   await search(page, 'radio')
-  for (const size of [{ width: 820, height: 1180 }, { width: 1180, height: 820 }, { width: 390, height: 800 }]) {
+  for (const size of [{ width: 820, height: 1180 }, { width: 1180, height: 820 }, { width: 1133, height: 744 }, { width: 390, height: 800 }]) {
     await page.setViewportSize(size)
-    for (const hash of ['#/recherche/radio', '#/video/longue00001', '#/reglages']) {
+    for (const hash of ['#/recherche/radio', '#/video/longue00001', '#/decouvrir/nouveau/modifier', '#/reglages']) {
       await page.evaluate((next) => (location.hash = next), hash)
       await expect(page.locator('main')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${hash} ${size.width}`).toBeLessThanOrEqual(0)

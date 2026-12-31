@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Icon } from '../components/Icon'
 import { QueueButton } from '../components/VideoCard'
-import { recordView, resumePosition, SPEEDS, toggleChannel } from '../lib/appData'
+import { recordView, resumePosition, SPEEDS, toggleChannel, toggleFollow } from '../lib/appData'
 import { formatAge, formatDuration, formatSubscribers, formatViews } from '../lib/format'
 import { usePersisted } from '../lib/persisted'
 import { describeError, mountPlayer, type PlayerHandle, type PlayerStatus } from '../lib/player'
@@ -59,7 +59,7 @@ function goBack() {
 }
 
 export function WatchPage({ id }: { id: string }) {
-  const { settings, queue, history } = usePersisted(appData)
+  const { settings, queue, history, follows } = usePersisted(appData)
   const video = useVideo(id)
   const stage = useRef<HTMLDivElement>(null)
   const player = useRef<PlayerHandle>(null)
@@ -100,6 +100,7 @@ export function WatchPage({ id }: { id: string }) {
   const allowed = settings.allowedChannels.some((channel) => channel.id === video?.channelId)
 
   const blocked = settings.blockedChannels.some((channel) => channel.id === video?.channelId)
+  const followed = follows.some((channel) => channel.id === video?.channelId)
 
   return (
     <main className="watch">
@@ -122,7 +123,21 @@ export function WatchPage({ id }: { id: string }) {
         <section>
           <div className="title-row">
             <h1>{video?.title ?? 'Vidéo YouTube'}</h1>
-            {video && <QueueButton video={video} />}
+            {video && (
+              <div className="actions">
+                <button
+                  type="button"
+                  className="chrome"
+                  aria-pressed={followed}
+                  onClick={() =>
+                    appData.set((data) => toggleFollow(data, { id: video.channelId, title: video.channel }))
+                  }
+                >
+                  {followed ? 'Suivie' : 'Suivre la chaîne'}
+                </button>
+                <QueueButton video={video} />
+              </div>
+            )}
           </div>
           {video && (
             <p className="soft">
@@ -170,7 +185,7 @@ export function WatchPage({ id }: { id: string }) {
                   )
                 }
               >
-                {blocked ? 'Débloquer cette chaîne' : 'Bloquer cette chaîne dans les recherches'}
+                {blocked ? 'Ne plus masquer cette chaîne' : 'Masquer cette chaîne'}
               </button>
             )}
           </div>

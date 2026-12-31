@@ -1,8 +1,11 @@
-import type { AppData, ChannelRef, HistoryEntry, Settings, Video } from './types'
+import { LANGUAGES } from './filters'
+import { MAX_KEYWORDS } from './themes'
+import type { AppData, ChannelRef, Feedback, HistoryEntry, Settings, Theme, Video } from './types'
 
 export const DEFAULT_SETTINGS: Settings = { shortsMaxSeconds: 180, allowedChannels: [], blockedChannels: [], speed: 1 }
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2]
 export const HISTORY_LIMIT = 300
+const FEEDBACK_LIMIT = 300
 
 type Dict = Record<string, unknown>
 const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -26,6 +29,26 @@ const isEntry = (value: unknown): value is HistoryEntry =>
 
 const isChannel = (value: unknown): value is ChannelRef => isDict(value) && isText(value.id) && isText(value.title)
 
+const isTheme = (value: unknown): value is Theme =>
+  isDict(value) &&
+  isText(value.id) &&
+  /^[\w-]+$/.test(value.id) &&
+  isText(value.name) &&
+  Array.isArray(value.keywords) &&
+  value.keywords.length > 0 &&
+  value.keywords.length <= MAX_KEYWORDS &&
+  value.keywords.every(isText) &&
+  LANGUAGES.some(([code]) => code === value.language) &&
+  isPositive(value.minSubscribers) &&
+  isPositive(value.maxSubscribers)
+
+const isFeedback = (value: unknown): value is Feedback =>
+  isDict(value) &&
+  isText(value.videoId) &&
+  isText(value.channelId) &&
+  isText(value.title) &&
+  (value.value === 1 || value.value === -1)
+
 /** Lit des données enregistrées ou importées en écartant tout ce qui est invalide. */
 export function parseAppData(raw: unknown): AppData {
   const data = isDict(raw) ? raw : {}
@@ -44,12 +67,17 @@ export function parseAppData(raw: unknown): AppData {
     queue: list(data.queue).filter(isVideo),
     history: list(data.history).filter(isEntry).slice(0, HISTORY_LIMIT),
     savedSearches: [...new Set(list(data.savedSearches).filter(isText))],
+    themes: list(data.themes).filter(isTheme),
+    feedback: list(data.feedback).filter(isFeedback).slice(0, FEEDBACK_LIMIT),
+    follows: channels(data.follows),
   }
 }
 
 export function exportBackup(data: AppData): string {
-  const { settings, queue, history, savedSearches } = data
-  return JSON.stringify({ app: 'nacre', version: 1, settings, queue, history, savedSearches }, null, 2)
+  // Champs listés un par un : rien d'autre ne peut se glisser dans l'export.
+  const { settings, queue, history, savedSearches, themes, feedback, follows } = data
+  const content = { settings, queue, history, savedSearches, themes, feedback, follows } satisfies AppData
+  return JSON.stringify({ app: 'nacre', version: 1, ...content }, null, 2)
 }
 
 export function importBackup(text: string): AppData {
@@ -105,5 +133,30 @@ export function toggleSavedSearch(data: AppData, search: string): AppData {
     savedSearches: savedSearches.includes(search)
       ? savedSearches.filter((item) => item !== search)
       : [...savedSearches, search],
+  }
+}
+
+export function saveTheme(data: AppData, theme: Theme): AppData {
+  const exists = data.themes.some((item) => item.id === theme.id)
+  return {
+    ...data,
+    themes: exists ? data.themes.map((item) => (item.id === theme.id ? theme : item)) : [...data.themes, theme],
+  }
+}
+
+/** Note une vidéo ; redonner la même note l'annule. */
+export function rate(data: AppData, video: Video, value: Feedback['value']): AppData {
+  const previous = data.feedback.find((item) => item.videoId === video.id)
+  const others = data.feedback.filter((item) => item !== previous)
+  if (previous?.value === value) return { ...data, feedback: others }
+  const entry = { videoId: video.id, channelId: video.channelId, title: video.title, value }
+  return { ...data, feedback: [entry, ...others].slice(0, FEEDBACK_LIMIT) }
+}
+
+export function toggleFollow(data: AppData, channel: ChannelRef): AppData {
+  const follows = data.follows.some((item) => item.id === channel.id)
+  return {
+    ...data,
+    follows: follows ? data.follows.filter((item) => item.id !== channel.id) : [...data.follows, channel],
   }
 }

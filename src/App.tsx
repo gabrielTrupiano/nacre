@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'reac
 import { Header } from './components/Header'
 import { showToast, useToast } from './lib/toast'
 import { parseRoute, useHash } from './lib/router'
+import { DiscoverPage } from './pages/DiscoverPage'
+import { FollowsPage } from './pages/FollowsPage'
 import { HistoryPage, QueuePage } from './pages/ListPages'
 import { SearchPage } from './pages/SearchPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -62,6 +64,8 @@ export function App() {
           <Header route={route} />
           <main className="page">
             {route.page === 'search' && <SearchPage query={route.query} filters={route.filters} />}
+            {route.page === 'discover' && <DiscoverPage themeId={route.themeId} editing={route.editing} />}
+            {route.page === 'follows' && <FollowsPage />}
             {route.page === 'queue' && <QueuePage />}
             {route.page === 'history' && <HistoryPage />}
             {route.page === 'settings' && <SettingsPage />}

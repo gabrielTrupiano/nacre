@@ -5,6 +5,8 @@ import { parseVideoId } from '../lib/youtubeId'
 import { Icon, type IconName } from './Icon'
 
 const LINKS: { page: Route['page']; to: string; label: string; icon: IconName }[] = [
+  { page: 'discover', to: href.theme(), label: 'Découvrir', icon: 'discover' },
+  { page: 'follows', to: href.follows, label: 'Abonnements', icon: 'follows' },
   { page: 'queue', to: href.queue, label: 'À regarder', icon: 'queue' },
   { page: 'history', to: href.history, label: 'Historique', icon: 'history' },
   { page: 'settings', to: href.settings, label: 'Réglages', icon: 'settings' },
@@ -50,7 +52,7 @@ export function Header({ route }: { route: Route }) {
         Nacre
       </a>
       <SearchForm key={query} initial={query} filters={filters} />
-      <nav aria-label="Navigation principale">
+      <nav className="tabs" aria-label="Navigation principale">
         {LINKS.map(({ page, to, label, icon }) => (
           <a key={page} href={to} aria-current={route.page === page ? 'page' : undefined}>
             <Icon name={icon} />

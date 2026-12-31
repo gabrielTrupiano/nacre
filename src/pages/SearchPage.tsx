@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { BlockButton } from '../components/BlockButton'
+import { HideChannelButton } from '../components/HideChannelButton'
+import { ErrorNotice } from '../components/ErrorNotice'
 import { FiltersPanel } from '../components/FiltersPanel'
 import { Icon } from '../components/Icon'
 import { LoadingGrid, Notice, VideoCard, VideoGrid } from '../components/VideoCard'
@@ -11,28 +12,7 @@ import { href, parseSearchPath, searchPath } from '../lib/router'
 import { isHiddenShort } from '../lib/shorts'
 import { searchId } from '../lib/searchCache'
 import { apiKey, appData, cachedSearch, loadSearch, quota } from '../lib/stores'
-import { ApiError } from '../lib/youtubeApi'
-
-const toApiError = (error: unknown) => (error instanceof ApiError ? error : new ApiError('other'))
-
-function ErrorNotice({ error, onRetry }: { error: ApiError; onRetry: () => void }) {
-  const needsSettings = error.kind === 'no-key' || error.kind === 'bad-key' || error.kind === 'blocked'
-  return (
-    <Notice title={error.kind === 'no-key' ? 'Il manque ta clé YouTube' : 'La recherche n’a pas marché'}>
-      <p role="alert">{error.message}</p>
-      {needsSettings && (
-        <a className="chrome" href={href.settings}>
-          Ouvrir les réglages
-        </a>
-      )}
-      {error.kind !== 'no-key' && (
-        <button type="button" className="chrome" onClick={onRetry}>
-          Réessayer
-        </button>
-      )}
-    </Notice>
-  )
-}
+import { toApiError, type ApiError } from '../lib/youtubeApi'
 
 function Results({ query, filters }: { query: string; filters: Filters }) {
   const { settings } = usePersisted(appData)
@@ -100,7 +80,7 @@ function Results({ query, filters }: { query: string; filters: Filters }) {
             key={video.id}
             video={video}
             now={now}
-            actions={<BlockButton channel={{ id: video.channelId, title: video.channel }} />}
+            actions={<HideChannelButton channel={{ id: video.channelId, title: video.channel }} />}
           />
         ))}
       </VideoGrid>
