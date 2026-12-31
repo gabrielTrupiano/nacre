@@ -46,7 +46,7 @@ export function FollowsPage() {
   return (
     <>
       <div className="page-title">
-        <h1>Abonnements</h1>
+        <h1 className="metal">Abonnements</h1>
         <button type="button" className="chrome" onClick={reload}>
           Actualiser
         </button>

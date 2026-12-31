@@ -234,11 +234,27 @@ test('rien ne déborde en portrait ni en paysage', async ({ page }) => {
   await search(page, 'radio')
   for (const size of [{ width: 820, height: 1180 }, { width: 1180, height: 820 }, { width: 1133, height: 744 }, { width: 390, height: 800 }]) {
     await page.setViewportSize(size)
-    for (const hash of ['#/recherche/radio', '#/video/longue00001', '#/decouvrir/nouveau/modifier', '#/reglages']) {
+    for (const hash of ['#/', '#/abonnements', '#/recherche/radio', '#/video/longue00001', '#/decouvrir/nouveau/modifier', '#/reglages']) {
       await page.evaluate((next) => (location.hash = next), hash)
       await expect(page.locator('main')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${hash} ${size.width}`).toBeLessThanOrEqual(0)
-      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${size.width}-${hash.split('/')[1]}.png` })
+      if (process.env.SHOTS) await page.waitForTimeout(350)
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${size.width}-${hash.split('/')[1] || 'accueil'}.png` })
     }
   }
+})
+
+test('l’app s’ouvre hors ligne et le dit', async ({ page, context }) => {
+  await setUp(page)
+  await search(page, 'radio')
+  await page.getByRole('button', { name: /Ajouter « Restaurer/ }).click()
+  await expect.poll(() => page.evaluate(async () => (await caches.keys()).length)).toBe(1)
+  await expect
+    .poll(() => page.evaluate(async () => (await (await caches.open((await caches.keys())[0] ?? '')).keys()).length))
+    .toBeGreaterThan(6)
+  await context.setOffline(true)
+  await page.goto('/#/a-regarder')
+  await page.reload()
+  await expect(page.getByText('Tu es hors ligne.')).toBeVisible()
+  await expect(page.getByRole('article')).toHaveCount(1)
 })

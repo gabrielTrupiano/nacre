@@ -207,7 +207,7 @@ function QuotaSection() {
   return (
     <section className="panel">
       <h2>Quota du jour</h2>
-      <meter min={0} max={DAILY_SEARCHES} value={left} aria-label="Recherches restantes" />
+      <progress max={DAILY_SEARCHES} value={left} aria-label="Recherches restantes" />
       <p>
         Environ {left} recherches restantes sur {DAILY_SEARCHES}, comptées sur cet appareil. Le compteur repart à zéro
         vers 9 h.
@@ -218,7 +218,7 @@ function QuotaSection() {
 
 export const SettingsPage = () => (
   <>
-    <h1 className="page-title">Réglages</h1>
+    <h1 className="page-title metal">Réglages</h1>
     <div className="panels">
       <KeySection />
       <ShortsSection />

@@ -15,7 +15,7 @@ export function QueuePage() {
   }
   return (
     <>
-      <h1 className="page-title">À regarder</h1>
+      <h1 className="page-title metal">À regarder</h1>
       <VideoGrid>
         {queue.map((video) => (
           <VideoCard key={video.id} video={video} now={now} />
@@ -39,7 +39,7 @@ export function HistoryPage() {
   return (
     <>
       <div className="page-title">
-        <h1>Historique</h1>
+        <h1 className="metal">Historique</h1>
         <button type="button" className="chrome" onClick={clear}>
           Tout effacer
         </button>

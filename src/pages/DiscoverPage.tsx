@@ -50,7 +50,7 @@ function ThemeForm({ theme }: { theme?: Theme }) {
 
   return (
     <form className="panel theme-form" onSubmit={submit}>
-      <h1>{theme ? 'Modifier le thème' : 'Nouveau thème'}</h1>
+      <h1 className="metal">{theme ? 'Modifier le thème' : 'Nouveau thème'}</h1>
       {!theme && (
         <div className="ideas">
           <p>Pars d’une idée, ou écris la tienne :</p>
@@ -247,7 +247,7 @@ export function DiscoverPage({ themeId, editing }: { themeId: string; editing: b
   const current = theme ?? themes[0]
   if (!current) {
     return (
-      <Notice title="Découvre de petites chaînes">
+      <Notice title="Découvre de petites chaînes" art="star">
         <p>Crée un thème avec quelques mots-clés. Nacre cherche des vidéos de créateurs peu connus et t’explique ses choix.</p>
         <a className="chrome strong" href={href.newTheme}>
           Créer mon premier thème

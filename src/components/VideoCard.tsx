@@ -87,9 +87,12 @@ export const LoadingGrid = () => (
   </div>
 )
 
-export const Notice = ({ title, children }: { title: string; children?: ReactNode }) => (
+type Art = 'logo' | 'star' | 'ring' | 'blob'
+
+export const Notice = ({ title, art = 'ring', children }: { title: string; art?: Art; children?: ReactNode }) => (
   <section className="notice">
-    <h1>{title}</h1>
+    <img src={`./${art}.webp`} alt="" width="190" height="190" />
+    <h1 className="metal">{title}</h1>
     {children}
   </section>
 )

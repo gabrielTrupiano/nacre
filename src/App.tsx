@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { Backdrop } from './components/Backdrop'
 import { Header } from './components/Header'
 import { showToast, useToast } from './lib/toast'
 import { parseRoute, useHash } from './lib/router'
@@ -61,8 +62,9 @@ export function App() {
         <WatchPage key={route.id} id={route.id} />
       ) : (
         <>
+          <Backdrop />
           <Header route={route} />
-          <main className="page">
+          <main className="page" key={route.page}>
             {route.page === 'search' && <SearchPage query={route.query} filters={route.filters} />}
             {route.page === 'discover' && <DiscoverPage themeId={route.themeId} editing={route.editing} />}
             {route.page === 'follows' && <FollowsPage />}

@@ -31,7 +31,7 @@ function SearchForm({ initial, filters }: { initial: string; filters: Filters })
         type="search"
         enterKeyHint="search"
         aria-label="Rechercher une vidéo ou coller un lien YouTube"
-        placeholder="Rechercher ou coller un lien"
+        placeholder="Recherche ou lien"
         value={text}
         onChange={(event) => setText(event.target.value)}
         autoComplete="off"
@@ -48,8 +48,8 @@ export function Header({ route }: { route: Route }) {
   return (
     <header className="top">
       <a className="brand" href={href.search()}>
-        <img src="./icon.svg" alt="" width="36" height="36" />
-        Nacre
+        <img src="./logo.webp" alt="" width="44" height="44" />
+        <span className="metal">Nacre</span>
       </a>
       <SearchForm key={query} initial={query} filters={filters} />
       <nav className="tabs" aria-label="Navigation principale">

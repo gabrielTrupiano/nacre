@@ -109,7 +109,7 @@ function Welcome() {
   const hasKey = usePersisted(apiKey) !== ''
   const left = searchesLeft(usePersisted(quota), new Date())
   return (
-    <Notice title={hasKey ? 'Que veux-tu regarder ?' : 'Bienvenue sur Nacre'}>
+    <Notice title={hasKey ? 'Que veux-tu regarder ?' : 'Bienvenue sur Nacre'} art="logo">
       {hasKey ? (
         <p>
           Il te reste environ {left} {left > 1 ? 'recherches' : 'recherche'} aujourd’hui. Refaire la même recherche dans
