@@ -1,0 +1,13 @@
+# Nacre
+
+App web perso pour regarder des vidéos YouTube sur iPad, sans Shorts. React, TypeScript et Vite, sans serveur.
+
+La lecture passe par le lecteur intégré officiel de YouTube. Nacre n'ajoute ni pub ni traqueur, mais ne peut pas bloquer les pubs que YouTube place dans son lecteur. Projet indépendant, sans lien avec YouTube.
+
+```sh
+npm install
+npm run dev     # développement
+npm run lint && npm test && npm run build && npm run e2e
+```
+
+Chaque envoi sur `main` relance ces vérifications, puis publie le site sur GitHub Pages.
