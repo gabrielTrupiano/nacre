@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { exportBackup, importBackup, parseAppData, recordView, resumePosition, toggleQueued } from '../src/lib/appData'
+import {
+  exportBackup,
+  importBackup,
+  parseAppData,
+  recordView,
+  resumePosition,
+  toggleChannel,
+  toggleQueued,
+  toggleSavedSearch,
+} from '../src/lib/appData'
+import { NO_FILTERS } from '../src/lib/filters'
 import { countSearch, quotaDay, searchesLeft } from '../src/lib/quota'
 import { findSearch, storeSearch } from '../src/lib/searchCache'
 import { parseRoute, href } from '../src/lib/router'
@@ -7,7 +17,8 @@ import { video } from './video'
 
 describe('sauvegarde', () => {
   it('fait un aller-retour complet, sans clé API', () => {
-    const data = recordView(toggleQueued(parseAppData(null), video()), video({ id: 'bbbbbbbbbbb' }), 42, 1)
+    let data = recordView(toggleQueued(parseAppData(null), video()), video({ id: 'bbbbbbbbbbb' }), 42, 1)
+    data = toggleSavedSearch(toggleChannel(data, 'blockedChannels', { id: 'UC2', title: 'Bruit' }), 'radio?date=mois')
     const text = exportBackup({ ...data, key: 'AIza-secret' } as typeof data)
     expect(text).not.toContain('AIza-secret')
     expect(importBackup(text)).toEqual(data)
@@ -42,17 +53,23 @@ describe('quota', () => {
 })
 
 describe('cache de recherche', () => {
-  it('ignore casse et espaces, fusionne les pages, puis expire', () => {
-    const first = storeSearch([], ' Chats  drôles', { videos: [video()], nextToken: 'p2' }, 0)
-    const both = storeSearch(first, 'chats drôles', { videos: [video(), video({ id: 'bbbbbbbbbbb' })] }, 1000)
+  it('fusionne les pages, puis expire', () => {
+    const first = storeSearch([], 'chats?', { videos: [video()], nextToken: 'p2' }, 0)
+    const both = storeSearch(first, 'chats?', { videos: [video(), video({ id: 'bbbbbbbbbbb' })] }, 1000)
     expect(both).toHaveLength(1)
-    expect(findSearch(both, 'CHATS drôles', 2000)).toMatchObject({ at: 0, videos: [{ id: 'aaaaaaaaaaa' }, { id: 'bbbbbbbbbbb' }] })
-    expect(findSearch(both, 'chats drôles', 13 * 3600 * 1000)).toBeUndefined()
+    expect(findSearch(both, 'chats?', 2000)).toMatchObject({ at: 0, videos: [{ id: 'aaaaaaaaaaa' }, { id: 'bbbbbbbbbbb' }] })
+    expect(findSearch(both, 'chats?', 13 * 3600 * 1000)).toBeUndefined()
   })
 })
 
 it('garde les caractères spéciaux dans l’adresse', () => {
-  expect(parseRoute(href.search('AC/DC 100% #1'))).toEqual({ page: 'search', query: 'AC/DC 100% #1' })
+  expect(parseRoute(href.search('AC/DC 100% #1'))).toEqual({ page: 'search', query: 'AC/DC 100% #1', filters: NO_FILTERS })
   expect(parseRoute(href.watch('aaaaaaaaaaa'))).toEqual({ page: 'watch', id: 'aaaaaaaaaaa' })
-  expect(parseRoute('#/recherche/%E0')).toEqual({ page: 'search', query: '' })
+  expect(parseRoute('#/recherche/%E0')).toEqual({ page: 'search', query: '', filters: NO_FILTERS })
+})
+
+it('une chaîne ne peut pas être autorisée et bloquée', () => {
+  const channel = { id: 'UC1', title: 'x' }
+  const { settings } = toggleChannel(toggleChannel(parseAppData(null), 'allowedChannels', channel), 'blockedChannels', channel)
+  expect(settings).toMatchObject({ allowedChannels: [], blockedChannels: [channel] })
 })

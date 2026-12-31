@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { toggleQueued } from '../lib/appData'
-import { formatAge, formatDuration, formatViews } from '../lib/format'
+import { formatAge, formatDuration, formatSubscribers, formatViews } from '../lib/format'
 import { usePersisted } from '../lib/persisted'
 import { href } from '../lib/router'
 import { appData } from '../lib/stores'
@@ -23,7 +23,17 @@ export function QueueButton({ video }: { video: Video }) {
 }
 
 /** `progress` va de 0 à 1 : part déjà regardée. */
-export function VideoCard({ video, now, progress = 0 }: { video: Video; now: number; progress?: number }) {
+export function VideoCard({
+  video,
+  now,
+  progress = 0,
+  actions,
+}: {
+  video: Video
+  now: number
+  progress?: number
+  actions?: ReactNode
+}) {
   const facts = [
     video.views === undefined ? '' : formatViews(video.views),
     video.publishedAt ? formatAge(Date.parse(video.publishedAt), now) : '',
@@ -41,11 +51,15 @@ export function VideoCard({ video, now, progress = 0 }: { video: Video; now: num
       <div className="meta">
         <p>
           <strong>{video.channel}</strong>
+          {video.subscribers !== undefined && ` · ${formatSubscribers(video.subscribers)}`}
           <br />
           {facts.join(' · ')}
           {!video.embeddable && <em> · Lisible seulement sur YouTube</em>}
         </p>
-        <QueueButton video={video} />
+        <div className="actions">
+          <QueueButton video={video} />
+          {actions}
+        </div>
       </div>
     </article>
   )

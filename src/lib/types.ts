@@ -13,6 +13,10 @@ export interface Video {
   embeddable: boolean
   /** #shorts présent dans le titre, la description ou les mots-clés. */
   taggedShort: boolean
+  /** Code de langue déclaré par la chaîne, souvent absent. */
+  language?: string
+  /** Absent quand la chaîne masque le compteur. */
+  subscribers?: number
 }
 
 export interface ChannelRef {
@@ -31,7 +35,9 @@ export interface HistoryEntry {
 export interface Settings {
   /** Masque les vidéos de cette durée ou moins ; 0 désactive le filtre de durée. */
   shortsMaxSeconds: number
+  /** Chaînes dont les vidéos courtes restent visibles. */
   allowedChannels: ChannelRef[]
+  blockedChannels: ChannelRef[]
   speed: number
 }
 
@@ -40,4 +46,6 @@ export interface AppData {
   settings: Settings
   queue: Video[]
   history: HistoryEntry[]
+  /** Recherches enregistrées, au format « mots?filtres » de l'adresse. */
+  savedSearches: string[]
 }

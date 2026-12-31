@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { NO_FILTERS, type Filters } from '../lib/filters'
 import { href, type Route } from '../lib/router'
 import { parseVideoId } from '../lib/youtubeId'
 import { Icon, type IconName } from './Icon'
@@ -9,7 +10,7 @@ const LINKS: { page: Route['page']; to: string; label: string; icon: IconName }[
   { page: 'settings', to: href.settings, label: 'Réglages', icon: 'settings' },
 ]
 
-function SearchForm({ initial }: { initial: string }) {
+function SearchForm({ initial, filters }: { initial: string; filters: Filters }) {
   const [text, setText] = useState(initial)
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -19,7 +20,7 @@ function SearchForm({ initial }: { initial: string }) {
     event.currentTarget.querySelector('input')?.blur() // referme le clavier de l'iPad
     // Un mot de 11 lettres ressemble à un identifiant : seul un vrai lien ouvre une vidéo.
     const id = /[./]/.test(query) ? parseVideoId(query) : null
-    location.hash = id ? href.watch(id) : href.search(query)
+    location.hash = id ? href.watch(id) : href.search(query, filters)
   }
 
   return (
@@ -41,14 +42,14 @@ function SearchForm({ initial }: { initial: string }) {
 }
 
 export function Header({ route }: { route: Route }) {
-  const query = route.page === 'search' ? route.query : ''
+  const { query, filters } = route.page === 'search' ? route : { query: '', filters: NO_FILTERS }
   return (
     <header className="top">
       <a className="brand" href={href.search()}>
         <img src="./icon.svg" alt="" width="36" height="36" />
         Nacre
       </a>
-      <SearchForm key={query} initial={query} />
+      <SearchForm key={query} initial={query} filters={filters} />
       <nav aria-label="Navigation principale">
         {LINKS.map(({ page, to, label, icon }) => (
           <a key={page} href={to} aria-current={route.page === page ? 'page' : undefined}>

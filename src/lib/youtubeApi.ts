@@ -66,6 +66,8 @@ interface VideoResource {
     channelTitle: string
     publishedAt: string
     liveBroadcastContent?: string
+    defaultAudioLanguage?: string
+    defaultLanguage?: string
     thumbnails?: Record<string, { url: string } | undefined>
   }
   contentDetails: { duration?: string }
@@ -89,6 +91,7 @@ export function toVideo({ id, snippet, contentDetails, statistics, status }: Vid
     live: snippet.liveBroadcastContent === 'live',
     embeddable: status?.embeddable !== false,
     taggedShort: inText || inTags,
+    language: snippet.defaultAudioLanguage ?? snippet.defaultLanguage,
   }
 }
 
@@ -106,16 +109,36 @@ export async function getVideos(ids: string[], key: string): Promise<Video[]> {
   return ids.flatMap((id) => byId.get(id) ?? [])
 }
 
+/** Ajoute le nombre d'abonnés, pour 1 unité de quota par lot de 50 chaînes. */
+export async function withSubscribers(videos: Video[], key: string): Promise<Video[]> {
+  const ids = [...new Set(videos.map((video) => video.channelId))]
+  if (ids.length === 0) return videos
+  const counts = new Map<string, number>()
+  for (let index = 0; index < ids.length; index += 50) {
+    const body = (await call(
+      'channels',
+      { part: 'statistics', id: ids.slice(index, index + 50).join(','), maxResults: '50' },
+      key,
+    )) as { items?: { id: string; statistics?: { subscriberCount?: string; hiddenSubscriberCount?: boolean } }[] }
+    for (const { id, statistics } of body.items ?? []) {
+      if (statistics?.subscriberCount !== undefined && !statistics.hiddenSubscriberCount) {
+        counts.set(id, Number(statistics.subscriberCount))
+      }
+    }
+  }
+  return videos.map((video) => ({ ...video, subscribers: counts.get(video.channelId) }))
+}
+
 export interface SearchPage {
   ids: string[]
   nextToken?: string
 }
 
 /** Une page de recherche. C'est l'appel à économiser : 100 par jour. */
-export async function searchIds(query: string, pageToken: string | undefined, key: string): Promise<SearchPage> {
+export async function searchIds(params: Record<string, string>, key: string): Promise<SearchPage> {
   const body = (await call(
     'search',
-    { part: 'id', type: 'video', maxResults: '50', regionCode: 'FR', q: query, ...(pageToken && { pageToken }) },
+    { part: 'id', type: 'video', maxResults: '50', regionCode: 'FR', ...params },
     key,
   )) as { items?: { id?: { videoId?: string } }[]; nextPageToken?: string }
   const ids = (body.items ?? []).flatMap((item) => item.id?.videoId ?? [])

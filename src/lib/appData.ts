@@ -1,6 +1,6 @@
 import type { AppData, ChannelRef, HistoryEntry, Settings, Video } from './types'
 
-export const DEFAULT_SETTINGS: Settings = { shortsMaxSeconds: 180, allowedChannels: [], speed: 1 }
+export const DEFAULT_SETTINGS: Settings = { shortsMaxSeconds: 180, allowedChannels: [], blockedChannels: [], speed: 1 }
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2]
 export const HISTORY_LIMIT = 300
 
@@ -30,22 +30,26 @@ const isChannel = (value: unknown): value is ChannelRef => isDict(value) && isTe
 export function parseAppData(raw: unknown): AppData {
   const data = isDict(raw) ? raw : {}
   const settings = isDict(data.settings) ? data.settings : {}
+  const channels = (value: unknown) =>
+    list(value)
+      .filter(isChannel)
+      .map(({ id, title }) => ({ id, title }))
   return {
     settings: {
       shortsMaxSeconds: isPositive(settings.shortsMaxSeconds) ? settings.shortsMaxSeconds : DEFAULT_SETTINGS.shortsMaxSeconds,
-      allowedChannels: list(settings.allowedChannels)
-        .filter(isChannel)
-        .map(({ id, title }) => ({ id, title })),
+      allowedChannels: channels(settings.allowedChannels),
+      blockedChannels: channels(settings.blockedChannels),
       speed: SPEEDS.find((speed) => speed === settings.speed) ?? DEFAULT_SETTINGS.speed,
     },
     queue: list(data.queue).filter(isVideo),
     history: list(data.history).filter(isEntry).slice(0, HISTORY_LIMIT),
+    savedSearches: [...new Set(list(data.savedSearches).filter(isText))],
   }
 }
 
 export function exportBackup(data: AppData): string {
-  const { settings, queue, history } = data
-  return JSON.stringify({ app: 'nacre', version: 1, settings, queue, history }, null, 2)
+  const { settings, queue, history, savedSearches } = data
+  return JSON.stringify({ app: 'nacre', version: 1, settings, queue, history, savedSearches }, null, 2)
 }
 
 export function importBackup(text: string): AppData {
@@ -79,14 +83,27 @@ export function toggleQueued(data: AppData, video: Video): AppData {
   return { ...data, queue: queued ? data.queue.filter((item) => item.id !== video.id) : [...data.queue, video] }
 }
 
-export function toggleAllowed(data: AppData, channel: ChannelRef): AppData {
-  const { allowedChannels } = data.settings
-  const allowed = allowedChannels.some((item) => item.id === channel.id)
+/** Ajoute ou retire une chaîne d'une des deux listes ; elle ne peut pas être dans les deux. */
+export function toggleChannel(data: AppData, list: 'allowedChannels' | 'blockedChannels', channel: ChannelRef): AppData {
+  const other = list === 'allowedChannels' ? 'blockedChannels' : 'allowedChannels'
+  const without = (channels: ChannelRef[]) => channels.filter((item) => item.id !== channel.id)
+  const present = data.settings[list].some((item) => item.id === channel.id)
   return {
     ...data,
     settings: {
       ...data.settings,
-      allowedChannels: allowed ? allowedChannels.filter((item) => item.id !== channel.id) : [...allowedChannels, channel],
+      [list]: present ? without(data.settings[list]) : [...data.settings[list], channel],
+      [other]: present ? data.settings[other] : without(data.settings[other]),
     },
+  }
+}
+
+export function toggleSavedSearch(data: AppData, search: string): AppData {
+  const { savedSearches } = data
+  return {
+    ...data,
+    savedSearches: savedSearches.includes(search)
+      ? savedSearches.filter((item) => item !== search)
+      : [...savedSearches, search],
   }
 }

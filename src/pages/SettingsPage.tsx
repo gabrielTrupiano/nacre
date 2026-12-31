@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { exportBackup, importBackup, toggleAllowed } from '../lib/appData'
+import { exportBackup, importBackup, toggleChannel } from '../lib/appData'
 import { usePersisted } from '../lib/persisted'
 import { DAILY_SEARCHES, searchesLeft } from '../lib/quota'
 import { apiKey, appData, quota } from '../lib/stores'
@@ -98,6 +98,36 @@ function KeySection() {
   )
 }
 
+function ChannelList({ list, empty }: { list: 'allowedChannels' | 'blockedChannels'; empty: string }) {
+  const channels = usePersisted(appData).settings[list]
+  if (channels.length === 0) return <p>{empty}</p>
+  return (
+    <ul className="chips">
+      {channels.map((channel) => (
+        <li key={channel.id}>
+          {channel.title}
+          <button
+            type="button"
+            className="link"
+            aria-label={`Retirer ${channel.title}`}
+            onClick={() => appData.set((data) => toggleChannel(data, list, channel))}
+          >
+            Retirer
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const BlockedSection = () => (
+  <section className="panel">
+    <h2>Chaînes bloquées</h2>
+    <p>Elles n’apparaissent plus dans tes recherches.</p>
+    <ChannelList list="blockedChannels" empty="Aucune pour l’instant." />
+  </section>
+)
+
 function ShortsSection() {
   const { settings } = usePersisted(appData)
   const choose = (event: ChangeEvent<HTMLSelectElement>) => {
@@ -119,25 +149,7 @@ function ShortsSection() {
       </label>
       <p>Les vidéos marquées #shorts sont toujours masquées, sauf pour les chaînes ci-dessous.</p>
       <h3>Chaînes toujours affichées</h3>
-      {settings.allowedChannels.length === 0 ? (
-        <p>Aucune. Tu peux en ajouter une depuis la page d’une vidéo.</p>
-      ) : (
-        <ul className="chips">
-          {settings.allowedChannels.map((channel) => (
-            <li key={channel.id}>
-              {channel.title}
-              <button
-                type="button"
-                className="link"
-                aria-label={`Retirer ${channel.title}`}
-                onClick={() => appData.set((data) => toggleAllowed(data, channel))}
-              >
-                Retirer
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ChannelList list="allowedChannels" empty="Aucune. Tu peux en ajouter une depuis la page d’une vidéo." />
     </section>
   )
 }
@@ -174,7 +186,7 @@ function BackupSection() {
       <h2>Sauvegarde</h2>
       <p>
         Safari peut effacer ces données si tu n’ouvres pas Nacre pendant une semaine. Exporte-les de temps en temps.
-        L’import remplace ta file, ton historique et tes réglages.
+        L’import remplace ta file, ton historique, tes recherches enregistrées et tes réglages.
       </p>
       <div className="row">
         <button type="button" className="chrome" onClick={save}>
@@ -210,6 +222,7 @@ export const SettingsPage = () => (
     <div className="panels">
       <KeySection />
       <ShortsSection />
+      <BlockedSection />
       <QuotaSection />
       <BackupSection />
     </div>

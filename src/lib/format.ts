@@ -8,6 +8,9 @@ export function formatDuration(total: number): string {
 const compact = new Intl.NumberFormat('fr', { notation: 'compact', maximumFractionDigits: 1 })
 export const formatViews = (views: number) => `${compact.format(views)} ${views < 2 ? 'vue' : 'vues'}`
 
+export const formatSubscribers = (count: number) => `${compact.format(count)} ${count < 2 ? 'abonné' : 'abonnés'}`
+export const formatCount = (count: number) => compact.format(count)
+
 const relative = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365],

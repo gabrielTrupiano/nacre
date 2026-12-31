@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Icon } from '../components/Icon'
 import { QueueButton } from '../components/VideoCard'
-import { recordView, resumePosition, SPEEDS, toggleAllowed } from '../lib/appData'
-import { formatAge, formatDuration, formatViews } from '../lib/format'
+import { recordView, resumePosition, SPEEDS, toggleChannel } from '../lib/appData'
+import { formatAge, formatDuration, formatSubscribers, formatViews } from '../lib/format'
 import { usePersisted } from '../lib/persisted'
 import { describeError, mountPlayer, type PlayerHandle, type PlayerStatus } from '../lib/player'
 import { href } from '../lib/router'
@@ -99,6 +99,8 @@ export function WatchPage({ id }: { id: string }) {
   const next = queue.find((item) => item.id !== id)
   const allowed = settings.allowedChannels.some((channel) => channel.id === video?.channelId)
 
+  const blocked = settings.blockedChannels.some((channel) => channel.id === video?.channelId)
+
   return (
     <main className="watch">
       <div className="watch-bar">
@@ -126,6 +128,7 @@ export function WatchPage({ id }: { id: string }) {
             <p className="soft">
               {[
                 video.channel,
+                video.subscribers === undefined ? '' : formatSubscribers(video.subscribers),
                 video.views === undefined ? '' : formatViews(video.views),
                 formatAge(Date.parse(video.publishedAt), now),
               ]
@@ -151,10 +154,23 @@ export function WatchPage({ id }: { id: string }) {
                 type="button"
                 className="link"
                 onClick={() =>
-                  appData.set((data) => toggleAllowed(data, { id: video.channelId, title: video.channel }))
+                  appData.set((data) => toggleChannel(data, 'allowedChannels', { id: video.channelId, title: video.channel }))
                 }
               >
                 {allowed ? 'Filtrer à nouveau les vidéos courtes de cette chaîne' : 'Toujours montrer les vidéos courtes de cette chaîne'}
+              </button>
+            )}
+            {video && (
+              <button
+                type="button"
+                className="link"
+                onClick={() =>
+                  appData.set((data) =>
+                    toggleChannel(data, 'blockedChannels', { id: video.channelId, title: video.channel }),
+                  )
+                }
+              >
+                {blocked ? 'Débloquer cette chaîne' : 'Bloquer cette chaîne dans les recherches'}
               </button>
             )}
           </div>

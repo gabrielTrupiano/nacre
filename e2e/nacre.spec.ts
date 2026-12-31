@@ -37,11 +37,12 @@ const resource = (id: string, title: string, duration: string, channel = 'Atelie
 const VIDEOS = [
   resource('longue00001', 'Restaurer une vieille radio', 'PT10M'),
   resource('courte00001', 'Astuce en 40 secondes', 'PT40S', 'Rapide'),
+  resource('grande00001', 'La radio de A à Z', 'PT30M', 'Grande'),
   resource('interdite01', 'Vidéo réservée à YouTube', 'PT8M'),
 ]
 
 async function setUp(page: Page, { key = 'cle-de-test', status = 200, error = {} as object } = {}) {
-  const searches: string[] = []
+  const searches: URLSearchParams[] = []
   await page.route('https://www.youtube.com/iframe_api', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: FAKE_PLAYER }),
   )
@@ -52,8 +53,13 @@ async function setUp(page: Page, { key = 'cle-de-test', status = 200, error = {}
     const url = new URL(route.request().url())
     if (status !== 200) return route.fulfill({ status, json: error })
     if (url.pathname.endsWith('/search')) {
-      searches.push(url.searchParams.get('q') ?? '')
+      searches.push(url.searchParams)
       return route.fulfill({ json: { items: VIDEOS.map(({ id }) => ({ id: { videoId: id } })) } })
+    }
+    if (url.pathname.endsWith('/channels')) {
+      return route.fulfill({
+        json: { items: [{ id: 'UC-Atelier', statistics: { subscriberCount: '5000' } }, { id: 'UC-Grande', statistics: { subscriberCount: '2000000' } }] },
+      })
     }
     const ids = url.searchParams.get('id')?.split(',') ?? []
     return route.fulfill({ json: { items: VIDEOS.filter(({ id }) => ids.includes(id)) } })
@@ -74,7 +80,7 @@ async function search(page: Page, text: string) {
 test('rechercher, ouvrir, lire, puis reprendre', async ({ page }) => {
   const searches = await setUp(page)
   await search(page, 'radio')
-  await expect(page.getByRole('article')).toHaveCount(2)
+  await expect(page.getByRole('article')).toHaveCount(3)
   await expect(page.getByText('Astuce en 40 secondes')).toHaveCount(0)
   await expect(page.getByText('1 vidéo courte masquée.')).toBeVisible()
 
@@ -85,8 +91,8 @@ test('rechercher, ouvrir, lire, puis reprendre', async ({ page }) => {
   await page.evaluate('window.fake.time = 125')
 
   await page.getByRole('button', { name: 'Retour' }).click()
-  await expect(page.getByRole('article')).toHaveCount(2)
-  expect(searches).toEqual(['radio']) // le retour utilise le cache
+  await expect(page.getByRole('article')).toHaveCount(3)
+  expect(searches.map((params) => params.get('q'))).toEqual(['radio']) // le retour utilise le cache
 
   await page.getByRole('link', { name: 'Restaurer une vieille radio' }).click()
   await expect(page.getByText('Reprise à 2:05')).toBeVisible()
@@ -115,7 +121,7 @@ test('une chaîne autorisée garde ses vidéos courtes', async ({ page }) => {
   await page.getByRole('button', { name: /Toujours montrer/ }).click()
   await page.goto('/#/')
   await search(page, 'radio')
-  await expect(page.getByRole('article')).toHaveCount(3)
+  await expect(page.getByRole('article')).toHaveCount(4)
 })
 
 test('sans clé, l’app guide vers les réglages et enregistre une clé valide', async ({ page }) => {
@@ -133,6 +139,43 @@ test('le quota atteint est expliqué', async ({ page }) => {
   await setUp(page, { status: 403, error: { error: { errors: [{ reason: 'quotaExceeded' }] } } })
   await search(page, 'radio')
   await expect(page.getByRole('alert')).toContainText('quota YouTube du jour est atteint')
+})
+
+test('filtrer, enregistrer la recherche, puis bloquer une chaîne', async ({ page }) => {
+  const searches = await setUp(page)
+  await search(page, 'radio')
+  await expect(page.getByRole('article')).toHaveCount(3)
+
+  // Filtre gratuit : aucune nouvelle recherche.
+  await page.getByRole('button', { name: 'Filtres' }).click()
+  await page.getByLabel('Abonnés de la chaîne, Maximum').selectOption('100000')
+  await expect(page.getByText('Sans coût pour ton quota.')).toBeVisible()
+  await page.getByRole('button', { name: 'Appliquer' }).click()
+  await expect(page.getByRole('article')).toHaveCount(2)
+  await expect(page.getByText('1 vidéo écartée par tes filtres.')).toBeVisible()
+  expect(searches).toHaveLength(1)
+
+  // Filtre YouTube : une recherche de plus.
+  await page.getByRole('button', { name: 'Filtres (1)' }).click()
+  await page.getByLabel('Durée').selectOption('moyenne')
+  await expect(page.getByText('Ces changements utilisent 1 recherche.')).toBeVisible()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/filtres.png` })
+  await page.getByRole('button', { name: 'Appliquer' }).click()
+  await expect(page.getByRole('button', { name: 'Filtres (2)' })).toBeVisible()
+  await expect(page.getByRole('article')).toHaveCount(2)
+  expect(searches).toHaveLength(2)
+  expect(searches[1]?.get('videoDuration')).toBe('medium')
+
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await page.getByRole('link', { name: 'Nacre' }).click()
+  await page.getByRole('link', { name: 'radio · 2 filtres' }).click()
+  await expect(page.getByRole('article')).toHaveCount(2)
+  expect(searches).toHaveLength(2)
+
+  await page.getByRole('button', { name: 'Bloquer la chaîne Atelier' }).first().click()
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Annuler' }).click()
+  await expect(page.getByRole('article')).toHaveCount(2)
 })
 
 test('rien ne déborde en portrait ni en paysage', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { Header } from './components/Header'
+import { showToast, useToast } from './lib/toast'
 import { parseRoute, useHash } from './lib/router'
 import { HistoryPage, QueuePage } from './pages/ListPages'
 import { SearchPage } from './pages/SearchPage'
@@ -38,6 +39,7 @@ export function App() {
   const route = parseRoute(hash)
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
   const [standalone] = useState(isHomeScreenApp)
+  const toast = useToast()
   useScrollMemory(hash)
 
   return (
@@ -59,12 +61,27 @@ export function App() {
         <>
           <Header route={route} />
           <main className="page">
-            {route.page === 'search' && <SearchPage query={route.query} />}
+            {route.page === 'search' && <SearchPage query={route.query} filters={route.filters} />}
             {route.page === 'queue' && <QueuePage />}
             {route.page === 'history' && <HistoryPage />}
             {route.page === 'settings' && <SettingsPage />}
           </main>
         </>
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          {toast.text}
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              toast.undo()
+              showToast(null)
+            }}
+          >
+            Annuler
+          </button>
+        </div>
       )}
     </>
   )
